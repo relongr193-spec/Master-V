@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Master V - Sovereign Settlement Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;800&family=JetBrains+Mono:ital,wght@0,300;0,400;1,400&family=Cormorant+Garamond:ital,wght@1,700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root { 
+            --master-purple: #9932CC; 
+            --rational-white: #E0E0E0;
+            --dim-gray: rgba(255, 255, 255, 0.15);
+            --info-blue: #007BFF;
+            --highlight-cyan: #00FFFF;
+            --bg-black: #050505;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        
+        body, html { 
+            width: 100%; height: 100%; 
+            background: var(--bg-black);
+            color: var(--rational-white);
+            font-family: 'Montserrat', sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 锁死背景画布 */
+        #scene-container { 
+            position: fixed; width: 100%; height: 100%; top: 0; left: 0; 
+            z-index: 1; pointer-events: none;
+        }
+
+        .content-container {
+            position: relative; z-index: 10; 
+            width: 100%; 
+            padding: 10vh 12vw 80px 12vw; 
+            display: flex; flex-direction: column; align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .protocol-content-box { max-width: 950px; width: 100%; position: relative; }
+
+        h1 { font-weight: 800; font-size: 3rem; letter-spacing: 18px; text-transform: uppercase; margin-bottom: 55px; color: #fff; }
+        
+        .section { margin-bottom: 55px; width: 100%; }
+        .section-title { 
+            font-family: 'JetBrains Mono', monospace; 
+            font-size: 1.1rem; color: var(--info-blue); 
+            text-transform: uppercase; letter-spacing: 5px; 
+            margin-bottom: 25px; display: flex; align-items: center;
+        }
+        .section-title::after { content: ""; flex: 1; height: 1px; background: var(--dim-gray); margin-left: 25px; }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 45px; }
+        p, li { font-weight: 300; font-size: 1.1rem; line-height: 1.8; list-style: none; margin-bottom: 14px; }
+        b { font-weight: 600; color: #fff; }
+
+        .email-module { width: 100%; text-align: center; margin: 60px 0 40px 0; }
+        .email-label { font-family: 'JetBrains Mono', monospace; font-size: 0.95rem; opacity: 0.5; letter-spacing: 3px; margin-bottom: 18px; display: block; }
+        
+        /* 核心修改：邮箱字号放大 */
+        .email-link {
+            font-family: 'Cormorant Garamond', serif; font-style: italic; 
+            font-size: 4rem; /* 放大至 4rem */
+            font-weight: 700; color: var(--master-purple); text-decoration: none; 
+            transition: all 0.4s ease; display: inline-block; position: relative; padding-bottom: 12px;
+        }
+        .email-link::after { content: ""; position: absolute; bottom: 0; left: 10%; width: 80%; height: 1px; background: var(--master-purple); opacity: 0.6; }
+
+        /* Accordion */
+        .accordion-wrapper { position: relative; width: 100%; margin-bottom: 45px; }
+        .accordion-trigger {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 25px 0; border-top: 1px solid var(--dim-gray); border-bottom: 1px solid var(--dim-gray);
+            cursor: pointer; transition: all 0.3s ease;
+        }
+        .accordion-trigger:hover { border-color: var(--info-blue); background: rgba(255,255,255,0.02); }
+        .accordion-trigger span { font-size: 1.1rem; letter-spacing: 1px; color: #fff; font-weight: 800; }
+
+        .arrow-container {
+            width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+            border-radius: 50%; transition: all 0.3s ease;
+        }
+        .arrow-icon {
+            width: 12px; height: 12px; 
+            border-right: 3px solid var(--highlight-cyan); border-bottom: 3px solid var(--highlight-cyan);
+            transform: rotate(45deg); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .accordion-trigger.active .arrow-icon { transform: rotate(-135deg); border-color: var(--master-purple); }
+
+        .accordion-content {
+            position: relative; 
+            width: 100%;
+            background: rgba(10, 10, 10, 0.5);
+            backdrop-filter: blur(5px);
+            border-bottom: 1px solid var(--master-purple);
+            max-height: 0; overflow: hidden; opacity: 0;
+            z-index: 50; transition: max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s ease;
+        }
+        .accordion-content.open { max-height: 1500px; opacity: 1; padding: 40px 0; margin-bottom: 20px; }
+        .protocol-text { font-family: 'Montserrat', sans-serif; font-size: 1.05rem; line-height: 2; color: #bbb; white-space: pre-wrap; }
+
+        .post-reservation-layer { position: relative; z-index: 10; transition: all 0.6s ease; }
+        .accordion-wrapper.expanded ~ .post-reservation-layer { opacity: 0.3; filter: blur(2px); pointer-events: none; }
+
+        .warning-block {
+            border-left: 3px solid var(--info-blue); padding: 25px; margin-top: 35px;
+            font-family: 'JetBrains Mono', monospace; font-style: italic; 
+            font-size: 1rem; background: rgba(0, 123, 255, 0.05); line-height: 1.7;
+        }
+
+        .footer-disclaimer {
+            margin-top: 80px; width: 100%; text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.05); padding-top: 45px; padding-bottom: 40px;
+        }
+        .footer-title { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #555; letter-spacing: 4px; margin-bottom: 15px; display: block; }
+        .disclaimer-text { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: #333; line-height: 1.8; max-width: 800px; margin: 0 auto; }
+
+        @media (max-width: 768px) {
+            .content-container { padding: 6vh 6vw 40px 6vw; }
+            h1 { font-size: 1.8rem; letter-spacing: 8px; margin-bottom: 40px; }
+            .grid { grid-template-columns: 1fr; gap: 30px; }
+            /* 核心修改：移动端邮箱字号同步放大 */
+            .email-link { font-size: 1.85rem; word-break: break-all; } 
+            .email-module { margin: 40px 0; }
+            .section { margin-bottom: 40px; }
+            .section-title { font-size: 0.9rem; letter-spacing: 3px; }
+            .accordion-trigger span { font-size: 0.95rem; line-height: 1.4; padding-right: 15px; }
+            .protocol-text { font-size: 0.95rem; }
+            .warning-block { padding: 18px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="scene-container"></div>
+    
+    <div class="content-container">
+        <div class="protocol-content-box">
+            <h1>Settlement</h1>
+            
+            <div class="grid">
+                <div class="section">
+                    <span class="section-title">Payment Channels</span>
+                    <ul>
+                        <li><b>ERC-20:</b> Sovereign security & legitimacy.</li>
+                        <li><b>TRC-20:</b> High-speed & low friction.</li>
+                        <li><b>Wise:</b> Global fiat real-time settlement.</li>
+                    </ul>
+                </div>
+                <div class="section">
+                    <span class="section-title">Prepaid Protocol</span>
+                    <p><b>Locking:</b> Funds arrival is the sole basis for confirmation.</p>
+                    <p><b>Scheduling:</b> Accounting for state and timezone.</p>
+                </div>
+            </div>
+
+            <div class="email-module">
+                <span class="email-label">INSTRUCTIONS VIA</span>
+                <a href="mailto:Masterv19@outlook.com" class="email-link">Masterv19@outlook.com</a>
+            </div>
+
+            <div class="accordion-wrapper" id="protocolWrapper">
+                <div class="accordion-trigger" onclick="toggleProtocol()">
+                    <span>Communication Protocol & Accuracy Guarantee</span>
+                    <div class="arrow-container"><div class="arrow-icon"></div></div>
+                </div>
+                <div class="accordion-content" id="protocolContent">
+                    <div class="protocol-text">Currently, I cannot speak with you in English over the phone. As you can see, I have just started expanding into the global market.
+
+Of course, poor English absolutely does not equal my level of calculation.
+
+I will send you long voice recordings first, followed by precise translations. Metaphysics requires near-stringent precision in expression; I do not want, nor am I willing to treat my research carelessly. I only pursue excellence.
+
+Except for the long recordings explaining the high-dimensional Qi Men charts at the beginning, for subsequent short messages, I will provide real-time English (using precise translation). The price you see is the price with the translation time-cost removed.
+
+The advancement of this era allows our communication time-cost to be fast and efficient.
+
+I don’t need you to worry about my English or hesitate to ask tough and complicated questions.
+If you dare to ask, it means you dare to think, and you dare to respect my answers.
+
+The translation I use is guaranteed to be precise. The information will not be distorted or errored when it reaches you.
+
+In 2-3 months, as my English becomes smoother, I will definitely increase the price gradually. Look forward to our phone communication.</div>
+                </div>
+            </div>
+
+            <div class="section post-reservation-layer">
+                <span class="section-title">Post-Reservation Data</span>
+                <p><b>01. Identity:</b> Real name or commonly used handle.</p>
+                <p><b>02. Data:</b> Birth info (Country, City, Date, Exact Time) & location calibration.</p>
+                <p><b>03. Predicament:</b> Provide extremely detailed descriptions. No vague questions.</p>
+                <div class="warning-block">"If you dare not even speak of your predicament, how do you expect to solve it?!"</div>
+                <p style="margin-top: 25px;"><b>04. Finalization:</b> Both parties confirm the final consultation time slot.</p>
+            </div>
+
+            <div class="footer-disclaimer">
+                <span class="footer-title">Disclaimer & Terms</span>
+                <div class="disclaimer-text">Nature of Service : Strategic enlightenment & references for self-development.<br>Non-Substitutability : Not a substitute for medical, legal, financial, or professional advice.<br>Age Restriction : 18+ and full capacity for civil conduct.<br>(Note: Paid reservation implies agreement to the above terms.)</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleProtocol() {
+            const content = document.getElementById('protocolContent');
+            const trigger = document.querySelector('.accordion-trigger');
+            const wrapper = document.getElementById('protocolWrapper');
+            content.classList.toggle('open');
+            trigger.classList.toggle('active');
+            wrapper.classList.toggle('expanded');
+        }
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('scene-container').appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.8)); 
+        
+        // 核心修改：光照范围和强度增加20%
+        const blueLight = new THREE.PointLight(0x0033ff, 2.4, 60); 
+        blueLight.position.set(0, -5, 10); scene.add(blueLight);
+
+        const planeGeo = new THREE.PlaneGeometry(100, 100, 64, 64);
+        const waterMat = new THREE.MeshPhongMaterial({ 
+            color: 0x0a0a0a, 
+            transparent: true, 
+            opacity: 0.4, 
+            shininess: 80,
+            wireframe: false 
+        });
+        const water = new THREE.Mesh(planeGeo, waterMat);
+        water.rotation.x = -Math.PI / 2; water.position.y = -10; scene.add(water);
+        const basePos = planeGeo.attributes.position.array.slice();
+
+        const petals = [];
+        const petalShape = new THREE.Shape();
+        petalShape.moveTo(0,0); 
+        petalShape.quadraticCurveTo(0.4, 0.4, 0, 1.2); 
+        petalShape.quadraticCurveTo(-0.4, 0.4, 0, 0);
+        const petalGeo = new THREE.ShapeGeometry(petalShape);
+        const petalMat = new THREE.MeshLambertMaterial({ 
+            color: 0xff69b4, 
+            emissive: 0x9932CC, 
+            emissiveIntensity: 0.5, 
+            side: THREE.DoubleSide, 
+            transparent: true, 
+            opacity: 0.8 
+        });
+
+        const petalCount = window.innerWidth < 768 ? 20 : 40;
+
+        for(let i=0; i < petalCount; i++) {
+            const p = new THREE.Mesh(petalGeo, petalMat.clone());
+            p.position.set((Math.random()-0.5)*60, 15 + Math.random()*20, (Math.random()-0.5)*30);
+            
+            // 核心修改：花瓣体积增加 15% (乘以 1.15)
+            const s = (0.4 + Math.random() * 0.6) * 1.15; 
+            p.scale.set(s, s, s);
+            
+            p.userData = { 
+                speed: 0.015 + Math.random()*0.02, 
+                rot: new THREE.Vector3((Math.random()-0.5)*0.04, (Math.random()-0.5)*0.04, (Math.random()-0.5)*0.04),
+                phase: Math.random() * Math.PI * 2
+            };
+            scene.add(p); petals.push(p);
+        }
+
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate); 
+            time += 0.01;
+
+            petals.forEach(p => { 
+                p.position.y -= p.userData.speed; 
+                p.rotation.x += p.userData.rot.x; 
+                p.rotation.y += p.userData.rot.y;
+                p.position.x += Math.sin(time + p.userData.phase) * 0.02;
+                if(p.position.y < -15) p.position.y = 25;
+            });
+
+            const pos = water.geometry.attributes.position.array;
+            for(let i=0; i<pos.length; i+=3) {
+                const x = basePos[i], z = basePos[i+1], dist = Math.sqrt(x*x + z*z);
+                pos[i+2] = Math.sin(dist * 0.2 - time * 1.5) * 1.2;
+            }
+            water.geometry.attributes.position.needsUpdate = true;
+            
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => { 
+            camera.aspect = window.innerWidth / window.innerHeight; 
+            camera.updateProjectionMatrix(); 
+            renderer.setSize(window.innerWidth, window.innerHeight); 
+        });
+
+        camera.position.z = 30; camera.position.y = 5; camera.lookAt(0, -5, 0);
+        animate();
+    </script>
+</body>
+</html>
